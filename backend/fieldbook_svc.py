@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 
 from auth import AuthHeader, require_user
 from db import connect
-from models import TRAIT_CODES, DUS_PILLARS
+from models import TRAIT_CODES, DUS_PILLARS, score_ok
 from season_rules import MIN_REPLICATES, missing_core_traits
 from variety_math import mean, coefficient_of_variation, describe_yield
 
@@ -47,6 +47,15 @@ def _variety_rows(conn, season_id: int) -> list[dict]:
                FROM dus_reviews WHERE season_id=? AND variety_id=?""",
             (season_id, e["variety_id"]),
         ).fetchone()
+        dus_dict = dict(dus) if dus else None
+        if dus_dict:
+            # 联检三柱分与封存：已封存却有柱未达即标撕裂，禁止本册再报假齐
+            flags = {p: score_ok(p, float(dus_dict[p])) for p in DUS_PILLARS}
+            dus_dict["pass_flags"] = flags
+            dus_dict["all_pillars_pass"] = all(flags.values())
+            dus_dict["seal_pillar_torn"] = (
+                dus_dict["status"] == "sealed" and not dus_dict["all_pillars_pass"]
+            )
         certs = conn.execute(
             """SELECT cert_kind, COUNT(*) c FROM certificates
                WHERE season_id=? AND variety_id=? GROUP BY cert_kind""",
@@ -76,7 +85,7 @@ def _variety_rows(conn, season_id: int) -> list[dict]:
                 "phenotype_rows": pheno["c"],
                 "trait_kinds": pheno["kinds"],
                 "missing_traits": missing_core_traits(codes),
-                "dus": dict(dus) if dus else None,
+                "dus": dus_dict,
                 "certs": {r["cert_kind"]: r["c"] for r in certs},
                 "yield_mean": None if ym is None else round(ym, 2),
                 "yield_cv": None

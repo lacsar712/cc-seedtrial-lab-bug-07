@@ -8,7 +8,13 @@ export const overviewView = `
     <div class="card"><div class="k">DUS已封</div><div class="v">{{ overview.dus_sealed }}</div></div>
     <div class="card"><div class="k">正式证</div><div class="v">{{ overview.certs_formal }}</div></div>
     <div class="card"><div class="k">草案证</div><div class="v">{{ overview.certs_draft }}</div></div>
-    <div class="card"><div class="k">{{ overview.paint_title || "口径灯" }}</div><div class="v">{{ (overview.paint_chip && overview.paint_chip.chip) || "—" }}</div></div>
+    <div class="card" :class="overview.paint_chip && overview.paint_chip.aligned ? 'card-ok' : 'card-bad'">
+      <div class="k">{{ overview.paint_title || "口径灯" }}</div>
+      <div class="v">{{ (overview.paint_chip && overview.paint_chip.chip) || "—" }}</div>
+      <div class="muted small" v-if="overview.paint_chip && !overview.paint_chip.aligned">
+        撕裂柱：{{ (overview.paint_chip.broken_pillars || []).join('、') || '待核' }}
+      </div>
+    </div>
   </div>
   <div class="panel">
     <h3>当前试验季看板</h3>

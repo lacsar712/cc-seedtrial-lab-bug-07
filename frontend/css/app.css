@@ -169,3 +169,15 @@ tr.draft td { background: rgba(196,163,90,.05); }
 .grow { flex: 1; }
 .min-h-screen { min-height: 100vh; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+/* seedtrial-bugfix-07：三柱灯与口径灯真实回源，禁止假绿 */
+.pillar-lamps { display: inline-flex; gap: .25rem; }
+.lamp { display: inline-flex; align-items: center; justify-content: center;
+  width: 1.35rem; height: 1.35rem; border-radius: 50%; font-size: .72rem;
+  border: 1px solid var(--line); }
+.lamp-ok { color: var(--accent); border-color: #4f945c; background: rgba(111,191,115,.12); }
+.lamp-bad { color: var(--danger); border-color: var(--danger); background: rgba(212,106,106,.12); }
+.card-ok { border-color: #4f945c; }
+.card-bad { border-color: var(--danger); background: rgba(212,106,106,.08); }
+tr.row-bad { background: rgba(212,106,106,.06); }
+.small { font-size: .72rem; }

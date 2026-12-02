@@ -39,9 +39,10 @@ export const fieldbookView = `
         <td>{{ r.phenotype_rows }} 行 · {{ r.trait_kinds }} 种</td>
         <td class="muted">{{ (r.missing_traits || []).join('、') || '齐全' }}</td>
         <td>
-          <span class="pill" :class="(r.dus && r.dus.status==='sealed') ? 'ok' : 'warn'">
+          <span class="pill" :class="(r.dus && r.dus.status==='sealed') ? (r.dus.all_pillars_pass ? 'ok' : 'bad') : 'warn'">
             {{ (r.dus && r.dus.status) || '无审查' }}
           </span>
+          <span class="pill bad" v-if="r.dus && r.dus.seal_pillar_torn">跳柱封存</span>
         </td>
         <td>{{ r.yield_band }} <span class="muted" v-if="r.yield_mean!=null">均 {{ r.yield_mean }}</span></td>
         <td>{{ (r.certs && r.certs.formal) || 0 }} / {{ (r.certs && r.certs.draft) || 0 }}</td>

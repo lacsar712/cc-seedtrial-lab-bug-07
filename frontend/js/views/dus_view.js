@@ -23,17 +23,27 @@ export const dusView = `
     <p class="hint">审查中可改分；已封存应拒改。封存按钮只对审查中且三柱可读的行亮起。</p>
   </div>
   <table class="data-table stripe">
-    <thead><tr><th>季</th><th>品种</th><th>特异</th><th>一致</th><th>稳定</th><th>状态</th><th></th></tr></thead>
+    <thead><tr><th>季</th><th>品种</th><th>特异</th><th>一致</th><th>稳定</th><th>三柱灯</th><th>状态</th><th></th></tr></thead>
     <tbody>
-      <tr v-for="d in dusList" :key="d.id">
+      <tr v-for="d in dusList" :key="d.id" :class="d.pass_flags && !d.all_pillars_pass ? 'row-bad' : ''">
         <td>{{ d.season_code }}</td><td>{{ d.variety_name }}</td>
         <td class="num">{{ d.specificity }}</td><td class="num">{{ d.uniformity }}</td><td class="num">{{ d.stability }}</td>
         <td>
-          <span class="pill" :class="d.status==='sealed'?'ok':(d.status==='rejected'?'bad':'warn')">
+          <span class="pillar-lamps" v-if="d.pass_flags">
+            <span class="lamp" :class="d.pass_flags.specificity ? 'lamp-ok' : 'lamp-bad'" title="特异性">特</span>
+            <span class="lamp" :class="d.pass_flags.uniformity ? 'lamp-ok' : 'lamp-bad'" title="一致性">一</span>
+            <span class="lamp" :class="d.pass_flags.stability ? 'lamp-ok' : 'lamp-bad'" title="稳定性">稳</span>
+          </span>
+          <span class="muted" v-else>—</span>
+        </td>
+        <td>
+          <span class="pill" :class="d.status==='sealed' ? (d.all_pillars_pass ? 'ok' : 'bad') : (d.status==='rejected'?'bad':'warn')">
             {{ d.status_label || (d.status==='sealed'?'已封存':(d.status==='rejected'?'未通过':'审查中')) }}
           </span>
+          <span class="pill bad" v-if="d.status==='sealed' && d.pass_flags && !d.all_pillars_pass">跳柱封存</span>
         </td>
-        <td><button class="btn sm" v-if="canDispatch && d.status==='reviewing'" @click="sealDus(d.id)">封存</button></td>
+        <td><button class="btn sm" v-if="canDispatch && d.status==='reviewing' && d.all_pillars_pass" @click="sealDus(d.id)">封存</button>
+        <span class="muted small" v-else-if="d.status==='reviewing'">三柱未齐禁封</span></td>
       </tr>
     </tbody>
   </table>

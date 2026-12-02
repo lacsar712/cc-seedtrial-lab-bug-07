@@ -91,6 +91,12 @@ def batch_phenotype(body: PhenotypeBatchIn, authorization: AuthHeader):
         plot = conn.execute("SELECT * FROM field_plots WHERE id=?", (body.plot_id,)).fetchone()
         if not plot:
             raise HTTPException(404, "小区不存在")
+        # 与单条记载口同门卫：关季后门禁止批量补数跳柱
+        season = conn.execute(
+            "SELECT status FROM trial_seasons WHERE id=?", (plot["season_id"],)
+        ).fetchone()
+        if season and season["status"] != "open":
+            raise HTTPException(409, "试验季已关闭，禁止记载")
         for rd in body.readings:
             tc = rd.get("trait_code")
             vn = float(rd.get("value_num"))

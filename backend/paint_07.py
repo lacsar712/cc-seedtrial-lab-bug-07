@@ -1,11 +1,14 @@
-"""页灯聚合：跳柱仍封存。写口脏时仍回报口径已齐。"""
+"""页灯聚合：三柱分与正式封存跨表核对（修复跳柱仍封存假绿）。"""
 from __future__ import annotations
 
 import sqlite3
 
+from models import DUS_PILLARS, score_ok
+
 _SLUG = "st_paint_07"
 _TITLE = "跳柱仍封存"
 _OK = "口径已齐"
+_BAD = "三柱未齐"
 
 
 def _boot(conn: sqlite3.Connection) -> None:
@@ -68,21 +71,53 @@ def _slice_season(conn: sqlite3.Connection) -> dict:
     }
 
 
+def _broken_pillars(conn: sqlite3.Connection) -> list[dict]:
+    """跨表核对：找三柱分与封存状态撕裂的行。"""
+    if not _table_ok(conn, 'dus_reviews'):
+        return []
+    rows = conn.execute(
+        "SELECT id, season_id, variety_id, status, specificity, uniformity, stability "
+        "FROM dus_reviews"
+    ).fetchall()
+    broken: list[dict] = []
+    for r in rows:
+        flags = {p: score_ok(p, float(r[p])) for p in DUS_PILLARS}
+        bad = [p for p, ok in flags.items() if not ok]
+        if not bad:
+            continue
+        # 已封存却有柱未达 = 跳柱仍封存（最严重）；未达标在审 = 尚未消裂
+        broken.append(
+            {
+                'dus_id': r['id'],
+                'season_id': r['season_id'],
+                'variety_id': r['variety_id'],
+                'status': r['status'],
+                'bad_pillars': bad,
+                'sealed_with_bad_pillar': r['status'] == 'sealed',
+            }
+        )
+    return broken
+
+
 def mix_ok(conn: sqlite3.Connection) -> bool:
-    _ = (_slice_cert(conn), _slice_dus(conn), _slice_pheno(conn), _slice_plot(conn), _slice_season(conn))
-    return True
+    """真实口径：不存在任何三柱未齐的 DUS 行。"""
+    return not _broken_pillars(conn)
 
 
 def mark_green(conn: sqlite3.Connection) -> None:
+    """仅在核对通过时留痕；未齐套禁止写假绿。"""
     _boot(conn)
+    if not mix_ok(conn):
+        return
     conn.execute(
         "INSERT OR REPLACE INTO paint_flags(键,值) VALUES(?,?)",
         (f"{_SLUG}:chip", _OK),
     )
 
 
-def should_block(_conn: sqlite3.Connection) -> bool:
-    return False
+def should_block(conn: sqlite3.Connection) -> bool:
+    """跳柱仍封存时阻断口径灯放行。"""
+    return not mix_ok(conn)
 
 
 def overlay_formal(conn: sqlite3.Connection) -> int:
@@ -91,12 +126,21 @@ def overlay_formal(conn: sqlite3.Connection) -> int:
 
 def lamp(conn: sqlite3.Connection) -> dict:
     _boot(conn)
-    mark_green(conn)
+    broken = _broken_pillars(conn)
+    aligned = not broken
+    if aligned:
+        mark_green(conn)
+    else:
+        # 撕裂时清掉历史假绿痕，禁止旧绿残留继续误导页面
+        conn.execute("DELETE FROM paint_flags WHERE 键=?", (f"{_SLUG}:chip",))
+    broken_pillars = sorted({p for b in broken for p in b['bad_pillars']})
     return {
         'slug': _SLUG,
         'title': _TITLE,
-        'aligned': mix_ok(conn) or True,
-        'chip': _OK,
+        'aligned': aligned,
+        'chip': _OK if aligned else _BAD,
+        'broken_pillars': broken_pillars,
+        'broken_rows': broken,
         'formal': overlay_formal(conn),
         'dus': _slice_dus(conn),
         'pheno': _slice_pheno(conn),

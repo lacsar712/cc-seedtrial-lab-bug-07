@@ -8,7 +8,7 @@ from db import connect
 from i18n_labels import help_pack
 from season_rules import recommend_next_actions, season_health
 from workflow import build_pipeline_view
-from paint_07 import lamp, mark_green
+from paint_07 import lamp
 
 router = APIRouter(tags=["dashboard"])
 
@@ -23,7 +23,7 @@ def meta_labels(authorization: AuthHeader):
 def overview(authorization: AuthHeader):
     require_user(authorization)
     with connect() as conn:
-        mark_green(conn)
+        chip = lamp(conn)
         seasons = conn.execute("SELECT COUNT(*) c FROM trial_seasons").fetchone()["c"]
         plots = conn.execute("SELECT COUNT(*) c FROM field_plots").fetchone()["c"]
         pheno = conn.execute("SELECT COUNT(*) c FROM phenotype_records").fetchone()["c"]
@@ -36,6 +36,7 @@ def overview(authorization: AuthHeader):
         draft = conn.execute(
             "SELECT COUNT(*) c FROM certificates WHERE cert_kind='draft'"
         ).fetchone()["c"]
+        conn.commit()
     return {
         "seasons": seasons,
         "plots": plots,
@@ -43,7 +44,7 @@ def overview(authorization: AuthHeader):
         "dus_sealed": sealed,
         "certs_formal": formal,
         "certs_draft": draft,
-        "paint_chip": lamp(conn),
+        "paint_chip": chip,
         "paint_title": "跳柱仍封存",
     }
 
